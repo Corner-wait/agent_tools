@@ -1,0 +1,6 @@
+interface:
+  display_name: "hzau-thesis-format"
+  short_description: "按 HZAU 自然科学类学位论文规范统一 Word 版式、OMML 公式、摘要关键词、引用、参考文献、图表与文献导出"
+  default_prompt: "请使用 $hzau-thesis-format，按华中农业大学自然科学类学位论文规范调整这份 Word，并保留当前论文内容；公式统一使用 Word 原生 OMML 与 (章节-序号) 编号，摘要和正文按学术行文规范处理，参考文献条目末尾不加点号；如需文献入口和 EndNote 文件，同时导出链接 Word 与 RIS 压缩包。"
+policy:
+  allow_implicit_invocation: true

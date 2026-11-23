@@ -1,0 +1,6 @@
+interface:
+  display_name: "hzau-thesis-guidance"
+  short_description: "按科研论证逻辑撰写华中农业大学学位论文内容"
+  default_prompt: "使用 $hzau-thesis-guidance 帮助我构思、撰写、修改和检查学位论文内容，并与学校格式规范协同处理 Word 版式。"
+policy:
+  allow_implicit_invocation: true

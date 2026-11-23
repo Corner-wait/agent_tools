@@ -1,0 +1,86 @@
+========================================
+  AnonBuddy Skin    WorkBuddy 换肤
+========================================
+
+这个包是给「国内版」用的
+--------------------------------------
+
+WorkBuddy 有两条产品线，装出来的东西不一样：
+
+  国际版（workbuddy.ai）    主程序 WorkBuddyAI.exe  数据目录 .workbuddy-ai
+  国内版（workbuddy.cn）    主程序 WorkBuddy.exe    数据目录 .workbuddy
+
+你手上这个包对应的是 国内版（workbuddy.cn），
+启动时会去找 WorkBuddy.exe，用 9334 号端口。
+
+如果你装的是另一个版本，去 Releases 页面下载另一个包就行：
+两个包的插件代码完全一样，只是启动器预设不同。
+
+怎么用
+------
+
+双击  一键换肤.bat
+
+就这样。第一次跑会重启一次 WorkBuddy，
+重启完之后去右上角找那颗浮动按钮，
+点开就能换主题。
+
+不想要了
+--------
+
+双击  一键还原.bat
+
+官方文件从头到尾没被改过，
+卸载工具直接删掉这个文件夹就行。
+
+开机自动带皮肤
+--------------
+
+跑一次：
+
+  powershell -ExecutionPolicy Bypass -File scripts\setup-autoskin.ps1 -Prefer cn
+
+它会把桌面快捷方式、开始菜单和开机自启项都改成"带端口启动 + 自动注入"，
+以后开机、双击图标都是带皮肤的。卸载用 -Undo。
+
+设置页里为什么会有换肤入口
+--------------------------
+
+启动器会拉起一个常驻守护盯着 WorkBuddy 新开的窗口（比如设置是独立窗口）：
+它在新窗口刚创建、还没加载出内容的时候就完成注入，所以设置页里也能看到换肤入口，
+打开的一瞬间就是带皮肤的。不想让它常驻，给启动器加 --no-watch。
+
+如果报错
+--------
+
+1) 说找不到 Node.js
+
+   这个工具需要 Node 运行时。WorkBuddy 自带一份：
+     国际版  %USERPROFILE%\.workbuddy-ai\binaries\node\versions\
+     国内版  %USERPROFILE%\.workbuddy\binaries\node\versions\
+   两个位置它都会找。如果都是空的，先把 WorkBuddy 正常启动一次，
+   它会把 Node 解压出来。然后再双击一次。
+
+2) 说找不到 WorkBuddy
+
+   它会自动认国际版（WorkBuddyAI.exe）和国内版（WorkBuddy.exe）
+   两种安装，还会读注册表里的安装位置。如果还是没找到，跑：
+     node scripts\find-workbuddy.mjs
+   它会列出所有试过的候选路径和命中的那一个。
+
+里面都有什么
+------------
+
+  src\        插件本体（注入脚本，纯 JavaScript）
+  themes\     五款内置主题
+  tools\      解包工具 RePKG（MIT 许可）
+  vendor\     WebWallGL 渲染库（MIT 许可），场景壁纸实时渲染用
+  scripts\    启动 / 还原 / 查找 / 自动化脚本
+  README.md   完整说明（想深入了解看这个）
+
+版权
+----
+
+代码：MIT
+内置主题的背景图来自 Wallpaper Engine 创意工坊，
+版权归各自作者，仅作展示。

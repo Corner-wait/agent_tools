@@ -1,0 +1,47 @@
+{
+  "name": "anonbuddy-skin",
+  "version": "1.0.6",
+  "private": true,
+  "description": "给 WorkBuddy 桌面端换肤（Corner-wait 二开版，基于 2939332182/anonbuddy-skin v1.0.6）：跨源积分面板玻璃化、设置页打开提速、WorkBuddy 5.9.x 兼容修复与 Codex 风通透无边框定制",
+  "homepage": "https://github.com/Corner-wait/agent_tools/tree/main/skills/anonbuddy-skin#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Corner-wait/agent_tools.git",
+    "directory": "skills/anonbuddy-skin"
+  },
+  "bugs": {
+    "url": "https://github.com/Corner-wait/agent_tools/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "os": [
+    "win32"
+  ],
+  "bin": {
+    "anonbuddy-skin": "src/cli.mjs"
+  },
+  "scripts": {
+    "apply": "node apply-now.mjs",
+    "apply:theme": "node src/cli.mjs apply --theme",
+    "pause": "node src/cli.mjs pause",
+    "status": "node src/cli.mjs status",
+    "list": "node src/cli.mjs list",
+    "create": "node src/cli.mjs create",
+    "doctor": "node src/cli.mjs doctor",
+    "lint": "node scripts/lint-menu.mjs",
+    "test": "node scripts/run-tests.mjs",
+    "test:static": "node scripts/run-tests.mjs --suite static",
+    "test:core": "node scripts/run-tests.mjs --suite core",
+    "test:ui": "node scripts/run-tests.mjs --suite ui",
+    "test:menu": "node scripts/run-tests.mjs --suite menu",
+    "test:all": "node scripts/run-tests.mjs --suite all",
+    "test:list": "node scripts/run-tests.mjs --list",
+    "find": "node scripts/find-workbuddy.mjs",
+    "shot": "node scripts/shot-home.mjs",
+    "we:extract": "node src/cli.mjs we-extract",
+    "we:sync": "node scripts/sync-webwallgl.mjs",
+    "probe:wwgl": "node scripts/probe-wwgl.mjs"
+  }
+}
