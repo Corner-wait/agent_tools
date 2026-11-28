@@ -373,8 +373,13 @@ export class SkinGuard {
     // 不这么区分会踩一个很隐蔽的坑 —— 主窗口里跑的是**上一版**注入的皮肤，
     // 只看 window.__anonbuddySkin 存在就跳过，等于改完代码永远不生效（实测踩到）。
     let booted = false;
+    // 页面上有没有皮肤（不管哪一次注入带出来的）。重连后 timeOrigin 肯定早于
+    // 本次注册时刻，booted 必然是 false，但主窗口的皮肤其实还在 —— 这时不能
+    // 重复注入。判据：injectedTargets 记过它 + 页面上确实有皮肤。
+    let hasSkin = false;
+    const previouslyInjected = targetId ? this.injectedTargets.has(targetId) : false;
     const probeScript =
-      "({ href: location.href, booted: Boolean(window.__anonbuddySkin), origin: Math.round(performance.timeOrigin) })";
+      "({ href: location.href, hasSkin: Boolean(window.__anonbuddySkin), origin: Math.round(performance.timeOrigin) })";
     if (!ready && !auxRule) {
       try {
         const current = await this.session.send(
@@ -384,7 +389,8 @@ export class SkinGuard {
         );
         const probe = current?.result?.value ?? {};
         ready = String(probe.href ?? "").includes(this.urlHint);
-        booted = probe.booted === true && probe.origin >= registeredAt - 100;
+        hasSkin = probe.hasSkin === true;
+        booted = hasSkin && probe.origin >= registeredAt - 100;
       } catch {
         /* 还没有执行上下文 = 真的还没导航 */
       }
@@ -397,7 +403,8 @@ export class SkinGuard {
           { sessionId },
         );
         const probe = current?.result?.value ?? {};
-        booted = probe.booted === true && probe.origin >= registeredAt - 100;
+        hasSkin = probe.hasSkin === true;
+        booted = hasSkin && probe.origin >= registeredAt - 100;
       } catch {
         /* 读不到就当没跑过，照常注入 */
       }
@@ -413,8 +420,10 @@ export class SkinGuard {
       return;
     }
 
-    if (booted) {
-      mark("首屏脚本已自行完成，跳过重复注入");
+    if (booted || (previouslyInjected && hasSkin)) {
+      // 前一种：本次注册的首屏脚本已经跑完；后一种：CDP 重连后旧皮肤还在，
+      // 只是页面时间早于本次注册 —— 两者都不该再跑一遍整份脚本。
+      mark(booted ? "首屏脚本已自行完成，跳过重复注入" : "重连后皮肤仍在，跳过重复注入");
       if (targetId) this.injectedTargets.add(targetId);
       await this.registerReportChannel(sessionId, label, mark);
       await this.syncActiveFromRenderer(sessionId, label);
@@ -538,8 +547,16 @@ export class SkinGuard {
 
   async scheduleReconnect() {
     if (this.stopped) return;
-    // 只清会话级记录：targetId 记录要留着 —— target 还在，重连后不该再注入一遍
+    // 会话级与目标级记录都要清。
+    // ⚠️ 2026-11-28 翻车现场：以前只清 handledSessions，handledTargets 留着。
+    // CDP 一断线重连，已经在跑的设置窗口再附加时就变成「第二个会话」，
+    // inject() 里 `if (!firstSessionForTarget) return` 直接放过 —— 只注册了
+    // 首屏脚本（对已经建好的文档无效），当前文档永远拿不到皮肤。用户看到的就是
+    // 「设置界面又没有背景了」，而守护日志里只有"首屏脚本已注册"、没有"已注入"。
+    // 不重复注入靠的是 injectedTargets + 页面实测（见 inject() 的 ②.5），
+    // 不是靠这里的去重——那种去重把"没注入成功"的窗口也一起挡掉了。
     this.handledSessions.clear();
+    this.handledTargets.clear();
     this.reconnectFailures += 1;
     if (this.reconnectFailures > this.maxReconnectFailures) {
       this.log(`连续 ${this.reconnectFailures} 次连接失败，守护退出（应用大概已经关了）`);
