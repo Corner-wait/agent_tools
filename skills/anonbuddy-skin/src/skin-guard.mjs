@@ -97,6 +97,16 @@ export class SkinGuard {
     // 按 targetId 去重：一个窗口可能有多个会话，但只注入一次（targetId 是 UUID，不复用，不需要清理）
     this.handledTargets = new Set();
     this.injectedTargets = new Set();
+    // 2026-11-30：重连瞬间 attach 出来的会话可能立刻失效（Session with given id not found），
+    // 注入失败后必须留痕，让巡检能重试；否则窗口被标记 handled 却永远没皮肤。
+    this.failedTargets = new Set();
+    this.retryAt = new Map();
+    // attach 后会话立刻失效的窗口：清掉去重记录后排队，交给辅助扫描周期补注入
+    this.pendingRetry = new Map();
+    // 并发重连保护：CDP 断开时多个旧会话的 onClose 会同时触发，不去重就会开出
+    // 多条 browser 会话互相覆盖，先开的那条的 sessionId 全部失效。
+    this.connectPromise = null;
+    this.reconnecting = false;
     this.auxTimer = null;
     this.stats = { attached: 0, injected: 0, resumed: 0, errors: 0 };
   }
@@ -115,6 +125,18 @@ export class SkinGuard {
   }
 
   async connect() {
+    // 只允许一条连接流程在跑。多个旧会话的 onClose 同时触发时，后来的复用同一个
+    // Promise，而不是各自 new Session 互相覆盖（2026-11-30 背景丢失的根因）。
+    if (this.connectPromise) return this.connectPromise;
+    this.connectPromise = this.doConnect();
+    try {
+      await this.connectPromise;
+    } finally {
+      this.connectPromise = null;
+    }
+  }
+
+  async doConnect() {
     const endpoint = await this.waitForBrowser(this.port, {
       timeoutMs: this.connectTimeoutMs,
       pollMs: 250,
@@ -125,21 +147,32 @@ export class SkinGuard {
       // browser 级会话没有 Runtime/Page 域，一个都不能开
       domains: [],
     });
+    const previous = this.session;
     this.session = session;
+    // 旧会话被取代后，它的 onClose / 事件回调都必须失效，否则会在新会话刚挂上时
+    // 又触发一次重连、或拿旧 sessionId 往新会话发命令（Session with given id not found）。
+    if (previous && previous !== session) {
+      previous.superseded = true;
+      try { previous.close(); } catch { /* 已经关了 */ }
+    }
 
     session.on("Target.attachedToTarget", (params) => {
+      if (this.session !== session) return; // 已被新会话取代的迟到事件
       void this.handleAttached(params).catch((error) => this.reportError("附加处理", error));
     });
     session.on("Target.detachedFromTarget", ({ sessionId, targetId }) => {
+      if (this.session !== session) return;
       if (typeof sessionId === "string") this.handledSessions.delete(sessionId);
       if (typeof targetId === "string") this.injectedTargets.delete(targetId);
     });
     // 渲染进程里切换皮肤时，注入脚本调用我们挂上去的绑定函数，这里收到就落盘。
     // sessionId 在消息顶层（flatten 模式），不在 params 里。
     session.on("Runtime.bindingCalled", (params, message) => {
+      if (this.session !== session) return;
       this.handleBindingCalled(params, message?.sessionId);
     });
     session.onClose((error) => {
+      if (this.session !== session || session.superseded) return; // 旧会话，不触发重连
       // 轮询也要停：它还捏着旧会话，继续跑只会每 1.5s 报一次错。
       // 重连成功时 connect() 会再 startAuxScan() 一次。
       this.clearAuxScan();
@@ -352,6 +385,7 @@ export class SkinGuard {
       mark("首屏脚本已注册");
     } catch (error) {
       this.reportError(`挂载首屏脚本 ${label}`, error);
+      this.queueRetry(targetId, url, "首屏脚本", error);
     }
 
     // ②.5 复检一次：target 从 about:blank 走到真实渲染页，可能就发生在我们注册
@@ -456,6 +490,7 @@ export class SkinGuard {
       this.log(`已注入 ${label}（${url.slice(0, 60)}${url.length > 60 ? "…" : ""}）`);
     } catch (error) {
       this.reportError(`即时注入 ${label}`, error);
+      this.queueRetry(targetId, url, "即时注入", error);
     }
 
     // ④ 上报通道放在注入之后，不占首屏的路。
@@ -546,30 +581,91 @@ export class SkinGuard {
   }
 
   async scheduleReconnect() {
-    if (this.stopped) return;
-    // 会话级与目标级记录都要清。
-    // ⚠️ 2026-11-28 翻车现场：以前只清 handledSessions，handledTargets 留着。
-    // CDP 一断线重连，已经在跑的设置窗口再附加时就变成「第二个会话」，
-    // inject() 里 `if (!firstSessionForTarget) return` 直接放过 —— 只注册了
-    // 首屏脚本（对已经建好的文档无效），当前文档永远拿不到皮肤。用户看到的就是
-    // 「设置界面又没有背景了」，而守护日志里只有"首屏脚本已注册"、没有"已注入"。
-    // 不重复注入靠的是 injectedTargets + 页面实测（见 inject() 的 ②.5），
-    // 不是靠这里的去重——那种去重把"没注入成功"的窗口也一起挡掉了。
-    this.handledSessions.clear();
-    this.handledTargets.clear();
-    this.reconnectFailures += 1;
-    if (this.reconnectFailures > this.maxReconnectFailures) {
-      this.log(`连续 ${this.reconnectFailures} 次连接失败，守护退出（应用大概已经关了）`);
-      this.stopped = true;
+    if (this.stopped || this.reconnecting) return;
+    this.reconnecting = true;
+    try {
+      // 重试循环代替原来的递归调用：递归会绕过上面的重入判断，
+      // 2026-11-30 日志里「连接断开」在 1ms 内出现两次就是多个会话各自重连。
+      while (!this.stopped) {
+        // 会话级与目标级记录都要清。
+        // ⚠️ 2026-11-28 翻车现场：以前只清 handledSessions，handledTargets 留着。
+        // CDP 一断线重连，已经在跑的设置窗口再附加时就变成「第二个会话」，
+        // inject() 里 `if (!firstSessionForTarget) return` 直接放过 —— 只注册了
+        // 首屏脚本（对已经建好的文档无效），当前文档永远拿不到皮肤。
+        // 不重复注入靠的是 injectedTargets + 页面实测（见 inject() 的 ②.5）。
+        this.handledSessions.clear();
+        this.handledTargets.clear();
+        this.reconnectFailures += 1;
+        if (this.reconnectFailures > this.maxReconnectFailures) {
+          this.log(`连续 ${this.reconnectFailures} 次连接失败，守护退出（应用大概已经关了）`);
+          this.stopped = true;
+          return;
+        }
+        await sleep(this.reconnectDelayMs * this.reconnectFailures);
+        if (this.stopped) return;
+        try {
+          await this.connect();
+          return; // 连上了，退出重试循环
+        } catch (error) {
+          this.reportError("重连", error);
+          // 继续下一轮；不递归，避免重入判断被绕过
+        }
+      }
+    } finally {
+      this.reconnecting = false;
+    }
+  }
+
+  /**
+   * 注入命令失败后留痕并安排重试（2026-11-30）。
+   *
+   * 触发场景：attach 拿到的 sessionId 立刻失效（"Session with given id not found"），
+   * 或窗口在注册首屏脚本的那几毫秒里被重建。此时 handleAttached 已经把 target
+   * 加进 handledTargets，若不清掉，重连后的 attachExistingTargets 也会跳过它 ——
+   * 窗口永远拿不到皮肤。这里清掉去重记录，并自己排队补注入，不依赖辅助扫描
+   * （aux 规则为空时那个扫描根本不启动）。
+   */
+  queueRetry(targetId, url, stage, error) {
+    if (!targetId || this.stopped) return;
+    // 只补"会话/目标失效"这一类：脚本本身抛异常重试也没用，反而刷屏
+    const message = error instanceof Error ? error.message : String(error);
+    if (!/Session with given id|Target closed|not found|Socket|WebSocket/i.test(message)) return;
+    this.handledTargets.delete(targetId);
+    this.injectedTargets.delete(targetId);
+    const attempts = (this.retryAt.get(targetId)?.attempts ?? 0) + 1;
+    if (attempts > 3) {
+      this.log(`放弃重试 ${shortId(targetId)}（${stage} 连续失败 ${attempts} 次）`);
+      this.retryAt.delete(targetId);
       return;
     }
-    await sleep(this.reconnectDelayMs * this.reconnectFailures);
-    if (this.stopped) return;
+    this.retryAt.set(targetId, { attempts, at: Date.now() });
+    const delay = 700 * attempts;
+    setTimeout(() => { void this.retryInject(targetId, url); }, delay);
+  }
+
+  async retryInject(targetId, url) {
+    if (this.stopped || !this.session) return;
     try {
-      await this.connect();
+      const result = await this.session.send(
+        "Target.attachToTarget",
+        { targetId, flatten: true },
+        { timeoutMs: 3000 },
+      );
+      const sessionId = typeof result?.sessionId === "string" ? result.sessionId : null;
+      if (!sessionId) return;
+      if (this.handledSessions.has(sessionId)) return;
+      this.log(`补重试 ${shortId(targetId)}（第 ${this.retryAt.get(targetId)?.attempts ?? 1} 次）`);
+      await this.handleAttached({
+        sessionId,
+        targetInfo: { targetId, type: "page", url },
+        waitingForDebugger: false,
+      });
     } catch (error) {
-      this.reportError("重连", error);
-      await this.scheduleReconnect();
+      this.reportError(`补重试 ${shortId(targetId)}`, error);
+      // target 可能已经不存在（窗口关了），再排也只会失败；清掉留痕
+      if (/No target with given id|not found/i.test(error.message ?? "")) {
+        this.retryAt.delete(targetId);
+      }
     }
   }
 
