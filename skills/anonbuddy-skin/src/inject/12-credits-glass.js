@@ -114,6 +114,19 @@
         const fromH = Math.min(image.naturalHeight - fromY, innerHeight / scale);
         // 记下原图尺寸：铺壁纸进 iframe 时要靠它复算 cover 取景
         creditsHeroMeta = { w: image.naturalWidth, h: image.naturalHeight };
+        // file:// 壁纸必须转成 data URL，https 的 iframe 才加载得出来。
+        // 用原尺寸画布（不是 24×24 那张），webp 0.82 实测 ~130KB，postMessage 无压力。
+        creditsHeroDataUrl = /^file:/i.test(url) ? (() => {
+          try {
+            const full = document.createElement("canvas");
+            full.width = image.naturalWidth;
+            full.height = image.naturalHeight;
+            full.getContext("2d").drawImage(image, 0, 0);
+            return full.toDataURL("image/webp", 0.82);
+          } catch (error) {
+            return url;   // 转不出来就退回原地址（data: 主题走这条路也不受影响）
+          }
+        })() : url;
         pen.drawImage(image, fromX, fromY, fromW, fromH, 0, 0, 24, 24);
         const data = pen.getImageData(0, 0, 24, 24).data;
         let r = 0;
@@ -160,6 +173,11 @@
   let creditsHeroTint = null;        // 算好之后一直复用（同一主题下不会变）
   let creditsHeroMeta = null;        // { w, h }：原图像素尺寸，铺进 iframe 时要用到
   let creditsHeroBusy = false;
+  // 2026-12-03：Promise 主题（哲风/科幻）的壁纸是 file:// 本地文件；
+  // 积分面板是 https 跨域 iframe，浏览器禁止它加载 file:// 图片 —— wall 传进去了
+  // 也加载不出来，只剩纯色底。父窗口把图 draw 到 canvas 转成 data URL 再送进去。
+  // data URL 的壁纸本来就是内嵌的，不必重复编码。
+  let creditsHeroDataUrl = null;
 
   // ---- 把壁纸"接"进 iframe ----
   // 只把底色调准是不够的：弹层玻璃的观感色沿着壁纸的亮斑从 (16,31,33) 变到
@@ -175,7 +193,8 @@
   // 令背景图左上角落在 (X,Y)，则图上某点 = (lx-X, ly-Y)，要它等于
   // (frameX+lx-ox)/s * s = frameX+lx-ox → X = ox - frameX（Y 同理）。
   const creditsWallpaperFor = (frame) => {
-    const url = creditsHeroUrl();
+    // 优先用转好的 data URL：https 的 iframe 不能加载 file:// 图片（2026-12-03）
+    const url = creditsHeroDataUrl || creditsHeroUrl();
     if (!url || !creditsHeroMeta || !frame) return null;
     const scale = Math.max(innerWidth / creditsHeroMeta.w, innerHeight / creditsHeroMeta.h);
     const width = creditsHeroMeta.w * scale;
@@ -312,6 +331,8 @@
       resend: () => creditsGlassScan(),
       // 调试用：看壁纸平均色算出来没有（null = 退回了老办法）
       heroTint: () => creditsHeroTint,
+      // 调试用：送进 iframe 的壁纸是不是 data URL（file: 开头 = 没转，iframe 会加载失败）
+      heroData: () => creditsHeroDataUrl ? creditsHeroDataUrl.slice(0, 32) : null,
     };
 
     // 先发一次（此时壁纸平均色多半还没算好，先用老办法顶上），
@@ -332,6 +353,7 @@
     // 壁纸也跟着换了，之前缓存的平均色必须作废重算 —— 否则新壁纸下还是旧底色。
     const creditsThemeWatch = new MutationObserver(() => {
       creditsHeroTint = null;
+      creditsHeroDataUrl = null;   // 换壁纸了，旧的 data URL 必须作废
       creditsHeroBusy = false;
       creditsPrefetchHero();
       creditsGlassScan();
