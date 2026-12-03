@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "zhefeng-yangpai",
+  "name": "【哲风壁纸】仰拍-仰视视角",
+  "hero": "hero.webp",
+  "colors": {
+    "accent": "#115B65",
+    "secondary": "#9E4C25",
+    "surface": "#0D171E",
+    "text": "#D2DFE5"
+  }
+}

@@ -72,7 +72,7 @@ WorkBuddy 有两条产品线，装出来的东西不一样：
 ------------
 
   src\        插件本体（注入脚本，纯 JavaScript）
-  themes\     五款内置主题
+  themes\     四款内置主题
   tools\      解包工具 RePKG（MIT 许可）
   vendor\     WebWallGL 渲染库（MIT 许可），场景壁纸实时渲染用
   scripts\    启动 / 还原 / 查找 / 自动化脚本
@@ -82,5 +82,5 @@ WorkBuddy 有两条产品线，装出来的东西不一样：
 ----
 
 代码：MIT
-内置主题的背景图来自 Wallpaper Engine 创意工坊，
+内置主题的背景图来自 Wallpaper Engine 创意工坊与哲风壁纸，
 版权归各自作者，仅作展示。

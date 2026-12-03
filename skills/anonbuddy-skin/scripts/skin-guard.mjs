@@ -3,7 +3,7 @@
 //
 // 用法:
 //   node scripts/skin-guard.mjs 9333                用上次选的主题
-//   node scripts/skin-guard.mjs 9333 --theme aisu   强制某个主题
+//   node scripts/skin-guard.mjs 9333 --theme zhefeng-yangpai   强制某个主题
 //
 // 与 scripts/watch-targets.mjs 的关系：那个是轮询版，保留着当回退路径
 // （--no-guard 时启动器仍然会拉它）。两者的职责相同，实现不同：

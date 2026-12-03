@@ -134,7 +134,7 @@ Get-Process | Where-Object { $_.ProcessName -like '*WorkBuddy*' } | Select-Objec
 | **场景壁纸实时渲染** | 本机跑真引擎，不是截图。见[壁纸库](#壁纸库) |
 | **一键更新** | 面板里点一下直接装最新版，全程不用离开。连不上 GitHub 自动换镜像源 |
 | **外观调节 + 自动调优** | 六个参数两组，点「自动调优」按当前壁纸算一组协调值。见[外观](#外观) |
-| 五款内置主题 | 装上就有，右上角悬浮球点开即换，不用重启。选「原生界面」一秒还原 |
+| 四款内置主题 | 装上就有，右上角悬浮球点开即换，不用重启。选「原生界面」一秒还原 |
 | 壁纸音量与联动 | 视频壁纸的暂停与音量联动；场景壁纸的声音走渲染引擎，开关一样管用 |
 | 评级筛选与翻页 | 手动目录、评级筛选（全部 / G / PG-13 / R18）、每页九张 |
 | 文案替换 | 侧边栏应用名、欢迎页主标题都能改成你喜欢的句子，主标题还能逐字打出来 |
@@ -208,11 +208,10 @@ Get-Process | Where-Object { $_.ProcessName -like '*WorkBuddy*' } | Select-Objec
 
 | 主题 | id | 强调色 |
 |:---|:---|:---|
-| 爱素 | `aisu` | `#e09c84` |
-| 春至双背景 · 昼 | `chunzhi-day` | `#dd9fa6` |
-| 春至双背景 · 夜 | `chunzhi-night` | `#5d81da` |
-| Hatsune Miku · 海色 | `miku-sea` | `#0d9cfa` |
-| Summer Moon Hana 4K | `summer-moon` | `#8284f3` |
+| 【哲风壁纸】安静氛围-森林 | `zhefeng-senlin` | `#0A2A21` |
+| 【哲风壁纸】光斑-回眸-夏日温柔 | `zhefeng-guangban` | `#334B4E` |
+| 【哲风壁纸】仰拍-仰视视角 | `zhefeng-yangpai` | `#115B65` |
+| 科幻73 | `kehuan-73` | `#853126` |
 
 明暗按 `theme.json` 的 `colors.surface` 判定，和 WorkBuddy 自带外观联动。自己加一款：把 `theme.json` 和 `hero.webp` 丢进 `themes/你的id/` 再 apply 一次，id 只能用小写字母、数字和连字符。
 
@@ -313,7 +312,7 @@ WorkBuddy 是 Electron 应用，渲染进程跑在 `file://` 页面上。用 `--
 ```bash
 node src/cli.mjs list                 # 列出所有主题
 node src/cli.mjs apply                # 应用默认主题
-node src/cli.mjs apply --theme aisu   # 指定一款，last 恢复上次用的
+node src/cli.mjs apply --theme zhefeng-yangpai   # 指定一款，last 恢复上次用的
 node src/cli.mjs pause                # 卸掉皮肤
 node src/cli.mjs status               # 看看注入上了没
 node src/cli.mjs doctor               # 环境自检
@@ -360,7 +359,7 @@ npm run test:ui       # 布局和视觉
 
 - 本项目面向本机运行的 WorkBuddy 桌面端做界面增强，**与腾讯及其官方产品无隶属关系**
 - WorkBuddy、WorkBuddy AI 的名称与商标归其权利人所有，本项目未获得其官方授权或认可
-- 内置主题的背景图取自 Wallpaper Engine 创意工坊，版权归各自作者，仅作展示随仓库分发。如果你是作者并且希望移除，开个 issue 就好
+- 内置主题的背景图取自 Wallpaper Engine 创意工坊与哲风壁纸，版权归各自作者，仅作展示随仓库分发。如果你是作者并且希望移除，开个 issue 就好
 
 ---
 

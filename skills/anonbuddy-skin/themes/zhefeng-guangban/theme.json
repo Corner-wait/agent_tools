@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "zhefeng-guangban",
+  "name": "【哲风壁纸】光斑-回眸-夏日温柔",
+  "hero": "hero.webp",
+  "colors": {
+    "accent": "#334B4E",
+    "secondary": "#28382A",
+    "surface": "#11151A",
+    "text": "#D7DCE2"
+  }
+}

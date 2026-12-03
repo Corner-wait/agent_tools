@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "zhefeng-senlin",
+  "name": "【哲风壁纸】安静氛围-森林",
+  "hero": "hero.webp",
+  "colors": {
+    "accent": "#0A2A21",
+    "secondary": "#7C6E48",
+    "surface": "#0C1014",
+    "text": "#D1D7DB"
+  }
+}

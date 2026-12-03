@@ -96,7 +96,7 @@ so you theme the one the user meant.
 
    ```powershell
    node src\cli.mjs apply
-   node src\cli.mjs apply --theme chunzhi-night
+   node src\cli.mjs apply --theme zhefeng-senlin
    ```
 2. If the launcher cannot locate WorkBuddy, run the locator — it prints every
    candidate it tried and reads the registry, so a drive change or reinstall is
@@ -127,8 +127,8 @@ so you theme the one the user meant.
 ## Choosing a theme
 
 - List available themes: `node src/cli.mjs list`.
-- Built-ins shipped in `themes/`: `aisu`, `chunzhi-day`, `chunzhi-night`,
-  `miku-sea`, `summer-moon`. All of them ship with the repo, so anyone who
+- Built-ins shipped in `themes/`: `zhefeng-senlin`, `zhefeng-guangban`,
+  `zhefeng-yangpai`, `kehuan-73`. All of them ship with the repo, so anyone who
   clones gets the full set out of the box; add your own by dropping
   `theme.json` + `hero.webp` into `themes/<id>/` and re-applying.
 - Pin a startup default via the row right-click menu ("set as boot theme"):
@@ -138,7 +138,7 @@ so you theme the one the user meant.
 - `apply --theme last` restores whatever theme the user last picked in the 🎨 menu,
   custom uploads included. This is what the automatic paths (the login watcher and
   `apply-now.mjs`) use by default, so a WorkBuddy restart no longer resets the user
-  back to Miku. Pass a concrete id to force one.
+  back to the built-in theme. Pass a concrete id to force one.
 - If the user names a mood/character (e.g. "dark Genshin"), map it to the
   closest id, or just apply the default and let them pick from the 🎨 menu.
 - Custom image: `node src/cli.mjs create --image "/path/to/hero.webp" --name "My Skin"`

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "kehuan-73",
+  "name": "科幻73",
+  "hero": "hero.webp",
+  "colors": {
+    "accent": "#853126",
+    "secondary": "#774A48",
+    "surface": "#1D1115",
+    "text": "#E3D8DC"
+  }
+}
